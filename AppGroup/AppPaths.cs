@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace AppGroup {
     public static class AppPaths {
-        public static bool UsePortableMode = true;
+        public static bool UsePortableMode = false; // Bundled/installer build stores data in %LOCALAPPDATA%\AppGroup
 
         public static string BaseDataPath {
             get {
