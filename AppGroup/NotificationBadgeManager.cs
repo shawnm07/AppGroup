@@ -891,13 +891,19 @@ namespace AppGroup {
             using (var red = new SolidBrush(BadgeRed)) g.FillEllipse(red, inner);
 
             string text = count >= 10 ? "9+" : Math.Max(1, count).ToString();
-            float fontPx = inner.Height * (text.Length > 1 ? 0.56f : 0.70f);
-            g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            using var font = new Font("Segoe UI", fontPx, FontStyle.Bold, GraphicsUnit.Pixel);
-            using var fmt = new StringFormat(StringFormat.GenericTypographic) {
-                Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center, FormatFlags = StringFormatFlags.NoWrap
-            };
-            g.DrawString(text, font, Brushes.White, new RectangleF(inner.X, inner.Y + inner.Height * 0.03f, inner.Width, inner.Height), fmt);
+            float emPx = inner.Height * (text.Length > 1 ? 0.56f : 0.70f);
+            using var family = new FontFamily("Segoe UI");
+            using var path = new GraphicsPath();
+            path.AddString(text, family, (int)FontStyle.Bold, emPx, PointF.Empty, StringFormat.GenericTypographic);
+            // Centre the glyphs' actual outline, not the font's line box: digits have no descenders,
+            // so line-box centring leaves them visibly low and off to one side.
+            RectangleF glyphs = path.GetBounds();
+            using (var m = new Matrix()) {
+                m.Translate(inner.X + inner.Width / 2f - (glyphs.X + glyphs.Width / 2f),
+                            inner.Y + inner.Height / 2f - (glyphs.Y + glyphs.Height / 2f));
+                path.Transform(m);
+            }
+            g.FillPath(Brushes.White, path);
             return bmp;
         }
     }

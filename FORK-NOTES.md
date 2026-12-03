@@ -44,7 +44,7 @@ they move. Works on secondary-monitor taskbars too.
 ## Build / install
 
 ```powershell
-dotnet publish AppGroup\AppGroup.csproj -c Release -r win-x64 --self-contained true -p:Platform=x64 -p:PublishProfile= -p:ReleaseVersion=1.6.2 -p:Version=1.6.2 -p:AssemblyVersion=1.6.2.0 -p:FileVersion=1.6.2.0 -o dist\AppGroup-badges-x64
+dotnet publish AppGroup\AppGroup.csproj -c Release -r win-x64 --self-contained true -p:Platform=x64 -p:PublishProfile= -p:ReleaseVersion=1.6.3 -p:Version=1.6.3 -p:AssemblyVersion=1.6.3.0 -p:FileVersion=1.6.3.0 -o dist\AppGroup-badges-x64
 .\install-fork.ps1          # backs up, swaps files in C:\Program Files\App Group (one UAC prompt)
 .\rollback-to-upstream.ps1  # restores the original 1.6.0 from the newest backup that has it
 ```
