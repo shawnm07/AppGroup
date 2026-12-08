@@ -1198,6 +1198,13 @@ namespace AppGroup {
             }
 
             try {
+                // Fork change: a grid preview already has its icon drawn at every size.
+                string gridIco = GridIconRenderer.IcoFor(sourcePath);
+                if (File.Exists(gridIco)) {
+                    File.Copy(gridIco, icoFilePath, true);
+                    return true;
+                }
+
                 string tempIconPath = null;
 
                 // If the source file is an .exe, extract the icon first
@@ -1334,8 +1341,17 @@ namespace AppGroup {
                 // Copy the temp PNG to final location
                 File.Copy(tempGridIconPath, finalPngFilePath, true);
 
-                // Convert to ICO
-                bool success = await ConvertToIco(finalPngFilePath, finalIcoFilePath);
+                // Fork change: the multi-size icon was drawn with the preview.
+                string tempGridIco = GridIconRenderer.IcoFor(tempGridIconPath);
+                bool success;
+                if (File.Exists(tempGridIco)) {
+                    File.Copy(tempGridIco, finalIcoFilePath, true);
+                    File.Delete(tempGridIco);
+                    success = true;
+                }
+                else {
+                    success = await ConvertToIco(finalPngFilePath, finalIcoFilePath);
+                }
 
                 // Clean up temp file
                 try {
@@ -1537,94 +1553,16 @@ namespace AppGroup {
                     throw new ArgumentException("Invalid selected items or grid size.");
                 }
                 selectedItems = selectedItems.Take(selectedSize * selectedSize).ToList();
-                int finalSize = 256;
-                int gridSize;
-                int cellSize;
-                if (selectedItems.Count == 2) {
-                    gridSize = 2;
-                    cellSize = finalSize / 2;
-                }
-                else {
-                    gridSize = (int)Math.Ceiling(Math.Sqrt(selectedItems.Count));
-                    cellSize = finalSize / gridSize;
-                }
                 string tempFolder = Path.Combine(Path.GetTempPath(), "GridIconTemp");
                 Directory.CreateDirectory(tempFolder);
                 string outputPath = Path.Combine(tempFolder, "grid_icon.png");
 
-                using (var bitmap = new System.Drawing.Bitmap(finalSize, finalSize)) {
-                    using (var graphics = System.Drawing.Graphics.FromImage(bitmap)) {
-                        graphics.Clear(System.Drawing.Color.Transparent);
-                        graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-                        graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
-                        graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
-
-                        for (int i = 0; i < selectedItems.Count; i++) {
-                            var item = selectedItems[i];
-                            string iconPath = !string.IsNullOrEmpty(item.IconPath) ? item.IconPath : item.Icon;
-                            string filePath = item.FilePath;
-
-                            int x, y;
-                            if (selectedItems.Count == 2) {
-                                if (i == 0) { x = 0; y = cellSize; }
-                                else { x = cellSize; y = 0; }
-                            }
-                            else {
-                                int row = i / gridSize;
-                                int col = i % gridSize;
-                                x = col * cellSize;
-                                y = row * cellSize;
-                            }
-
-                            System.Drawing.Bitmap iconBitmap = null;
-
-                            // 1. Prefer the already-resolved icon path (handles .url correctly,
-                            //    since it was resolved via GetUrlFileIconAsync earlier in the pipeline)
-                            if (!string.IsNullOrEmpty(iconPath) && File.Exists(iconPath)) {
-                                try {
-                                    iconBitmap = new System.Drawing.Bitmap(iconPath);
-                                }
-                                catch (Exception ex) {
-                                    Debug.WriteLine($"Failed to load resolved icon '{iconPath}': {ex.Message}");
-                                }
-                            }
-
-                            // 2. Fallback: cached PNG for the source file (correct size, but
-                            //    re-extracts from filePath itself — wrong for .url files)
-                            if (iconBitmap == null && !string.IsNullOrEmpty(filePath) && File.Exists(filePath)) {
-                                string cachedPath = await IconCache.GetIconPathAsync(filePath);
-                                if (!string.IsNullOrEmpty(cachedPath) && File.Exists(cachedPath)) {
-                                    iconBitmap = new System.Drawing.Bitmap(cachedPath);
-                                }
-                            }
-
-                            // 3. Last resort: jumbo extraction
-                            if (iconBitmap == null && !string.IsNullOrEmpty(filePath) && File.Exists(filePath)) {
-                                iconBitmap = ExtractJumboIcon(filePath);
-                            }
-
-                            if (iconBitmap != null) {
-                                try {
-                                    int padding = 5;
-                                    int drawSize = cellSize - (padding * 2);
-                                    graphics.DrawImage(iconBitmap, new System.Drawing.Rectangle(
-                                        x + padding, y + padding, drawSize, drawSize));
-                                }
-                                catch (Exception ex) {
-                                    Debug.WriteLine($"Error processing icon {i}: {ex.Message}");
-                                }
-                                finally {
-                                    iconBitmap?.Dispose();
-                                }
-                            }
-                            else {
-                                Debug.WriteLine($"Failed to get icon for file: {item.FilePath}");
-                            }
-                        }
-
-                        bitmap.Save(outputPath, System.Drawing.Imaging.ImageFormat.Png);
-                    }
-                }
+                // Fork change: drawn at every icon size from each app's full-size icon. See GridIconRenderer.
+                string outputIco = GridIconRenderer.IcoFor(outputPath);
+                if (File.Exists(outputIco)) File.Delete(outputIco);
+                var members = selectedItems.Select(item => new GridIconRenderer.Member(
+                    item.FilePath, !string.IsNullOrEmpty(item.IconPath) ? item.IconPath : item.Icon)).ToList();
+                await GridIconRenderer.RenderAsync(members, outputPath, outputIco);
 
                 StorageFile iconFile = await StorageFile.GetFileFromPathAsync(outputPath);
                 BitmapImage gridIcon = new BitmapImage();

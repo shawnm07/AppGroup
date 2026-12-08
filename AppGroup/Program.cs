@@ -18,6 +18,28 @@ namespace AppGroup {
         static void Main(string[] args) {
             NativeMethods.GetCursorPos(out InitialClickPos);
 
+            // Fork addition: AppGroup.exe "Group" --anchor=x,y opens the popup as if clicked at that point
+            // (physical pixels) rather than where the mouse is, so a launcher can give it a set position.
+            bool hasAnchor = false;
+            foreach (string arg in args ?? Array.Empty<string>()) {
+                if (!arg.StartsWith("--anchor=", StringComparison.OrdinalIgnoreCase)) continue;
+                var at = arg.Substring(9).Split(',');
+                if (at.Length == 2 && int.TryParse(at[0], out int anchorX) && int.TryParse(at[1], out int anchorY)) {
+                    InitialClickPos = new NativeMethods.POINT { X = anchorX, Y = anchorY };
+                    hasAnchor = true;
+                }
+            }
+
+            // Fork addition: AppGroup.exe --regen-grid-icons redraws all existing groups' grid icons.
+            if (args != null && Array.Exists(args, a => a.Equals("--regen-grid-icons", StringComparison.OrdinalIgnoreCase))) {
+                string logPath = Path.Combine(AppPaths.BaseDataPath, "regen-grid-icons.log");
+                using (var log = new StreamWriter(logPath, false)) {
+                    try { log.WriteLine("redrew " + GridIconRenderer.RegenerateAll(log)); }
+                    catch (Exception ex) { log.WriteLine(ex.ToString()); }
+                }
+                return;
+            }
+
             // Fork addition: AppGroup.exe --badge-overlay-test [seconds] shows sample badges on the
             // first three pinned groups (3, 1, 9+) so placement can be checked; changes nothing.
             if (args != null && args.Length > 0 && args[0].Equals("--badge-overlay-test", StringComparison.OrdinalIgnoreCase)) {
@@ -121,7 +143,8 @@ namespace AppGroup {
                     System.Diagnostics.Debug.WriteLine($"Failed to find group ID for '{command}': {ex.Message}");
                 }
                 if (existingPopupHWnd != IntPtr.Zero) {
-                    NativeMethods.SendString(existingPopupHWnd, command);
+                    NativeMethods.SendString(existingPopupHWnd,
+                        hasAnchor ? $"{command}|{InitialClickPos.X},{InitialClickPos.Y}" : command);
                     InitializeJumpListSync();
                     return;
                 }

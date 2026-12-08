@@ -1102,7 +1102,10 @@ namespace AppGroup {
             else {
                 _wasLaunchedFromTaskbar = false;
                 NativeMethods.PositionWindowAboveTaskbar(this.GetWindowHandle(), show: false, cursorOverride: _receivedCursorPos);
+                // Fork change: stay invisible until the icons are in, so the popup never shows an empty card.
+                SetCloaked(true);
                 NativeMethods.ShowWindow(this.GetWindowHandle(), NativeMethods.SW_SHOWNOACTIVATE);
+                _ = UncloakEventuallyAsync();
                 _receivedCursorPos = null;
             }
 
@@ -1112,6 +1115,35 @@ namespace AppGroup {
 
 
         }
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+        private const int DWMWA_CLOAK = 13;
+        private const int CLOAK_LIMIT_MS = 500;   // never stay invisible longer than this
+        private const int ICONS_WAIT_MS = 250;
+
+        private void SetCloaked(bool cloaked) {
+            int value = cloaked ? 1 : 0;
+            DwmSetWindowAttribute(this.GetWindowHandle(), DWMWA_CLOAK, ref value, sizeof(int));
+        }
+
+        private async Task UncloakEventuallyAsync() {
+            await Task.Delay(CLOAK_LIMIT_MS);
+            DispatcherQueue.TryEnqueue(() => SetCloaked(false));
+        }
+
+        // The icons arrive one by one on the UI thread, possibly just after they're reported as loaded.
+        private async Task WaitForIconsAsync() {
+            var placeholder = GetOrCreatePlaceholder();
+            var waited = Stopwatch.StartNew();
+            while (waited.ElapsedMilliseconds < ICONS_WAIT_MS && PopupItems.Any(i => i.Icon == null || i.Icon == placeholder))
+                await Task.Delay(8);
+        }
+
+        private async Task UncloakAfterNextFrameAsync() {
+            await ElementCompositionPreview.GetElementVisual(MainGrid).Compositor.RequestCommitAsync();
+            SetCloaked(false);
+        }
+
         private void HideAndResetSize() {
             this.Hide();
             var offscreen = GetOffscreenSize();
@@ -1594,6 +1626,7 @@ namespace AppGroup {
             int total = items.Count;
             if (total == 0) {
                 GridPanel.Opacity = 1;
+                SetCloaked(false);
                 return;
             }
 
@@ -1618,11 +1651,14 @@ void OnIconLoaded() {
         if (shouldReveal) {
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.High, async () => {
                 if (loadToken.IsCancellationRequested) return;
+                await WaitForIconsAsync();
+                if (loadToken.IsCancellationRequested) return;
                 var settings = await SettingsHelper.LoadSettingsAsync();
                 if (settings.EnableContentSlideAnimation)
                     TriggerContentAnimation();
                 else
                     GridPanel.Opacity = 1;
+                await UncloakAfterNextFrameAsync();
 
             });
         }
@@ -1676,9 +1712,9 @@ _ = Task.WhenAll(iconTasks);
                         await writer.FlushAsync();
                         stream.Seek(0);
 
+                        // Fork change: no decode size. ICON_SIZE is in DIPs but DecodePixelWidth is in physical
+                        // pixels, so a 24 px bitmap was being stretched across 48 px at 200% scaling.
                         var bmp = new BitmapImage();
-                        bmp.DecodePixelWidth = ICON_SIZE;   // decode at display size — saves memory
-                        bmp.DecodePixelHeight = ICON_SIZE;
                         await bmp.SetSourceAsync(stream);
 
                         if (!token.IsCancellationRequested)

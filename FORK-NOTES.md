@@ -9,6 +9,34 @@ Everything works exactly like upstream, plus:
 - **Red dot** on the specific app inside the popup.
 - **Settings › Others › Notification badges** toggle (on by default).
 
+## Tested with TaskbarDrawer
+
+This fork is the AppGroup build tested with [TaskbarDrawer](https://github.com/shawnm07/TaskbarDrawer), a second row of
+apps above the Windows 11 taskbar that shows and opens AppGroup groups. Its `--anchor` placement below exists for it.
+
+## Sharper, fuller grid icons (v1.6.4)
+
+Grid icons are drawn by `GridIconRenderer.cs` instead of being a stretched 256 px image built from stored
+64 px copies. Each app uses its full-size shell icon (falling back to the stored one when the shell's is a
+different picture), its transparent margin is trimmed so it fills its cell, and each of the 15 sizes in the
+`.ico` is drawn from the app's own icon at that size. `AppGroup.exe --regen-grid-icons` redraws all existing
+groups' grid icons and logs to `%LOCALAPPDATA%\AppGroup\regen-grid-icons.log`. Icons you chose are left alone.
+
+## Sharp icons in the popup (v1.6.5)
+
+The popup decoded each icon to 24 physical pixels and drew it at 24 DIPs, which stretched it at any display
+scale above 100%. It now decodes the full image.
+
+## Opening at a set position (v1.6.6)
+
+`AppGroup.exe "Group" --anchor=x,y` places the popup as if it was clicked at that point (physical pixels)
+instead of at the mouse. TaskbarDrawer uses this so the popup appears above the group without jumping there.
+
+## No empty popup on open (v1.6.7)
+
+The popup used to show an empty card while its icons loaded. It now stays cloaked until they're in, for at
+most 500 ms. This applies to popups opened away from the taskbar, not the slide-up from a taskbar button.
+
 ## How notifications are detected (read-only)
 
 1. Windows' notification store (`%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db`):
@@ -39,12 +67,13 @@ they move. Works on secondary-monitor taskbars too.
 - `SettingsHelper.cs`, `SettingsDialog.xaml(.cs)` — `ShowNotificationBadges` setting + toggle
 - `Program.cs` — `--badge-diag` (writes `Badges\diag.txt`) and `--badge-overlay-test [sec]` (sample badges)
 - `AppPaths.cs` — `UsePortableMode = false`, matching the installer build (data in `%LOCALAPPDATA%\AppGroup`)
+- `GridIconRenderer.cs` (new), `IconHelper.cs` — grid icon drawing; `Program.cs` — `--regen-grid-icons`
 - `AppGroup.csproj` — `Interop.UIAutomationClient` package
 
 ## Build / install
 
 ```powershell
-dotnet publish AppGroup\AppGroup.csproj -c Release -r win-x64 --self-contained true -p:Platform=x64 -p:PublishProfile= -p:ReleaseVersion=1.6.3 -p:Version=1.6.3 -p:AssemblyVersion=1.6.3.0 -p:FileVersion=1.6.3.0 -o dist\AppGroup-badges-x64
+dotnet publish AppGroup\AppGroup.csproj -c Release -r win-x64 --self-contained true -p:Platform=x64 -p:PublishProfile= -p:ReleaseVersion=1.6.7 -p:Version=1.6.7 -p:AssemblyVersion=1.6.7.0 -p:FileVersion=1.6.7.0 -o dist\AppGroup-badges-x64
 .\install-fork.ps1          # backs up, swaps files in C:\Program Files\App Group (one UAC prompt)
 .\rollback-to-upstream.ps1  # restores the original 1.6.0 from the newest backup that has it
 ```
