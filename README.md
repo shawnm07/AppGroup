@@ -1,3 +1,25 @@
+# AppGroup fork: notification badges
+
+This is my fork of [AppGroup](https://github.com/iandiv/AppGroup) by iandiv. It adds notification badges. When an app inside a pinned group has notifications, the group's taskbar button shows a red count and the app gets a red dot in the popup. Before this, an app that lived only inside a group (Slack in a "Work" group, for example) had no way to show it had unread messages.
+
+**Upstream status:** the maintainer adopted the feature into AppGroup as the official [Notification Badges extension](https://github.com/iandiv/AppGroup/tree/master/NotificationBadges.Extension). It lists me as author, and I'm co-author of the [commit that added it](https://github.com/iandiv/AppGroup/commit/73a52e9). It ships with the next AppGroup release. The proposal and discussion are in [issue #124](https://github.com/iandiv/AppGroup/issues/124) and [PR #125](https://github.com/iandiv/AppGroup/pull/125). For everyday use, install the official app.
+
+<img width="400" height="300" alt="Notification badge on a pinned AppGroup group" src="https://github.com/user-attachments/assets/bcfff513-209f-49f7-8d19-90b432d148a2" />
+
+## How it works
+
+- **Detection (read-only).** It reads unseen toasts and app badge counts from Windows' notification database through the built-in `winsqlite3.dll`. It also reads window-title counts such as "3 new items" or "(3) Discord", including windows hidden in the tray. A badge clears when you focus the app or launch it from the group.
+- **Display.** Windows 11 doesn't reliably redraw a pinned shortcut after its icon changes; my first version rewrote the icons and the taskbar kept showing stale images. So each badge is a small click-through window placed over the group's taskbar button, which it finds through UI Automation. Pinned shortcuts are never modified. Badges follow their buttons, work on secondary-monitor taskbars, and hide when the taskbar auto-hides or a full-screen app is in front.
+- **Counting.** Group items are matched to notifications by app ID, Store package name or executable, and counts roll up through nested groups.
+
+This branch also has sharper grid and popup icons, a `--anchor` option used by my [TaskbarDrawer](https://github.com/shawnm07/TaskbarDrawer) project, and a fix for a blank popup flashing while icons load. [FORK-NOTES.md](FORK-NOTES.md) covers every change, the files touched, and how to build it.
+
+Built with the help of Claude Code.
+
+---
+
+*The original AppGroup README follows.*
+
 
 > [!NOTE]
 > Download only from this official repository: [github.com/iandiv/AppGroup](https://github.com/iandiv/AppGroup). 
