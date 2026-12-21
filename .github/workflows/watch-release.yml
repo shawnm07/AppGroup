@@ -1,0 +1,36 @@
+name: Watch for the Notification Badges release
+
+# Once a day, checks whether iandiv/AppGroup has released the Notification Badges extension.
+# When it has, it rewrites the marked sentence in README.md with a link to the release,
+# commits it, and switches itself off.
+on:
+  schedule:
+    - cron: "17 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/check_release.py
+      - if: steps.check.outputs.shipped != ''
+        env:
+          SHIPPED: ${{ steps.check.outputs.shipped }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+          git commit -am "README: link the $SHIPPED release"
+          git push
+      - if: steps.check.outputs.shipped != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow disable "${{ github.workflow }}" -R "${{ github.repository }}"

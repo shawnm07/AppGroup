@@ -2,7 +2,7 @@
 
 This is my fork of [AppGroup](https://github.com/iandiv/AppGroup) by iandiv. It adds notification badges. When an app inside a pinned group has notifications, the group's taskbar button shows a red count and the app gets a red dot in the popup. Before this, an app that lived only inside a group (Slack in a "Work" group, for example) had no way to show it had unread messages.
 
-**Upstream status:** the maintainer adopted the feature into AppGroup as the official [Notification Badges extension](https://github.com/iandiv/AppGroup/tree/master/NotificationBadges.Extension). It lists me as author, and I'm co-author of the [commit that added it](https://github.com/iandiv/AppGroup/commit/73a52e9). It ships with the next AppGroup release. The proposal and discussion are in [issue #124](https://github.com/iandiv/AppGroup/issues/124) and [PR #125](https://github.com/iandiv/AppGroup/pull/125). For everyday use, install the official app.
+**Upstream status:** the maintainer adopted the feature into AppGroup as the official [Notification Badges extension](https://github.com/iandiv/AppGroup/tree/master/NotificationBadges.Extension). It lists me as author, and I'm co-author of the [commit that added it](https://github.com/iandiv/AppGroup/commit/73a52e9). <!--agx-release-->It ships with the next AppGroup release.<!--/agx-release--> The proposal and discussion are in [issue #124](https://github.com/iandiv/AppGroup/issues/124) and [PR #125](https://github.com/iandiv/AppGroup/pull/125). For everyday use, install the official app.
 
 <img width="400" height="300" alt="Notification badge on a pinned AppGroup group" src="https://github.com/user-attachments/assets/bcfff513-209f-49f7-8d19-90b432d148a2" />
 
